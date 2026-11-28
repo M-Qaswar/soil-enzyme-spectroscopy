@@ -1,69 +1,32 @@
-# Soil Enzyme Spectroscopy — Reproducible Analysis Package
+# Soil-enzyme spectroscopy (RRSEL) — analysis code
 
-Analysis code accompanying:
+R and Python code for the analytical workflow (Sections 2.3–2.9) of the manuscript
+(Computers and Electronics in Agriculture; paper DOI to be added on acceptance).
+This archive contains code only; the data files are available from the
+corresponding author on reasonable request.
 
-**Fusion Strategies for VIS–NIR and MIR Spectroscopy for Predicting Soil Microbial Enzyme Activities**
-Qaswar, M., Kuramae, E.E., Mouazen, A.M. *Computers and Electronics in Agriculture* (under review).
+## Contents
+- `Code/BG_analysis.R`, `Code/ACP_analysis.R`, `Code/ARS_analysis.R` — full pipeline per enzyme (models M1–M5): preprocessing, Kennard–Stone split, LOOCV model selection, RRSEL meta-learner trained on out-of-fold LOOCV predictions; writes predictions and ridge coefficients to `Results/`.
+- `Code/RF_benchmark.py` — random-forest benchmark (Section 2.6.2; separate split of the 92 common samples, seed 125).
+- `Code/compute_validation_statistics.R` — validation metrics with bootstrap 95% CIs and Friedman/Holm tests (Tables 3–5).
+- `Code/sensitivity/*_nested_LV_sensitivity.R` — Supplementary Table S3 (latent variables re-selected inside each LOOCV fold).
+- `Code/sensitivity/*_fully_nested_selection.R` — Supplementary Table S4 (preprocessing pipeline and latent variables re-selected inside each fold).
 
-Archived release: https://doi.org/10.5281/zenodo.23246399
+## Requirements
+R ≥ 4.3 with `zoo`, `clusterSim`, `prospectr`, `pls`, `caret`, `glmnet`, `ggplot2`, `dplyr` (verified with R 4.5.1).
+Python ≥ 3.10 with `numpy`, `pandas`, `scipy`, `scikit-learn` (verified with scikit-learn 1.9).
 
-## Files
+## Input data (not included)
+Create `Data/` in the archive root with: `vis-NIR_enzyme.csv` and `MIR_Enzyme.csv` (spectra and enzyme activities of the 92 samples common to BG, ACP and ARS) and `vis-NIR_enzyme_with_QB.csv` and `MIR_Enzyme_with_QB.csv` (the 111-sample versions used for BG). Activities are in µg PNP g⁻¹ dry soil h⁻¹.
 
-- `RRSEL_pipeline.R` — PLSR preprocessing and model development, Kennard–Stone partitioning, Fusion-PCA, RRSEL stacking, VIP and validation bootstrap, performance metrics, paired statistical comparisons, Bland–Altman calculations.
-- `RF_benchmark.py` — random-forest benchmark with calibration-only hyperparameter optimisation.
-
-Both scripts are annotated. The methodological rationale, preprocessing choices, partitioning, hyperparameter grid and leakage safeguards are described in the manuscript (Sections 2.3–2.9 and Supplementary Table S1); this file documents only what is needed to run the code.
-
-## Input data
-
-CSV files must contain:
-
-1. `sampleID`
-2. `BG`, `ACP`, `ARS` — enzyme activities in µg PNP g-1 dry soil h-1
-3. `ALP` — retained for compatibility with the supplied data format; not used
-4. VIS–NIR reflectance variables from 305–1700 nm at 1-nm spacing
-5. MIR absorbance variables from 4000–650 cm-1
-
-Spectral columns are identified from their numeric wavelength/wavenumber names. If the original CSV uses another naming convention, rename those columns to numeric values before running the scripts.
-
-Sample numbers: BG is modelled on 111 samples (78 calibration / 33 validation); ACP on 92 (67 / 25); ARS on 92 (69 / 23). The random forest benchmark uses the 92 samples common to all three enzymes, with its own partition of 69 / 23. The code does not create or duplicate observations.
-
-## Software
-
-R 4.5.1 with `prospectr`, `caret`, `pls`, `glmnet`, `zoo`, `ggplot2`, `patchwork`.
-Python 3.11 with `numpy`, `pandas`, `scipy`, `scikit-learn`.
-
-Random seeds are fixed in both scripts (principal seed 125).
-
-## Running
-
-### R
-
-```r
-source("RRSEL_pipeline.R")
-vis <- read.csv("visnir_spectra.csv", check.names = FALSE)
-mir <- read.csv("mir_spectra.csv", check.names = FALSE)
-
-res <- run_enzyme(vis, mir, "BG")
-res$performance
-res$vip
-res$comparison
+## How to run (from the archive root)
+```
+Rscript Code/BG_analysis.R            # likewise ACP_analysis.R, ARS_analysis.R (~30–60 min each)
+python Code/RF_benchmark.py --vis Data/vis-NIR_enzyme.csv --mir Data/MIR_Enzyme.csv --enzyme BG
+Rscript Code/compute_validation_statistics.R CORRECTED
+ENZ=ACP Rscript Code/sensitivity/ACP_nested_LV_sensitivity.R
+ENZ=ACP NCORES=2 Rscript Code/sensitivity/ACP_fully_nested_selection.R    # ~1–2 h per enzyme
 ```
 
-### Python
-
-```python
-import pandas as pd
-from RF_benchmark import run_enzyme
-
-vis = pd.read_csv("visnir_spectra.csv")
-mir = pd.read_csv("mir_spectra.csv")
-
-res = run_enzyme(vis, mir, "BG")
-print(res["performance"])
-print(res["best_params"])
-```
-
-## Data availability
-
-Raw soil spectra and enzyme-activity data are not distributed with this package. The code permits methodological verification when the corresponding data are supplied; numerical identity with every published table value cannot be guaranteed from the code alone.
+## Citation
+Please cite the paper and this archive's DOI.
